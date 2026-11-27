@@ -79,6 +79,13 @@ typedef uintptr_t tjs_uintptr_t;
 #define TVP_NEED_BITMAPINFO_DEF
 #include <windows.h> // BITMAPINFOHEADER
 #endif
+
+// Win32 のデスクトップ向け API (コンソール / シェル / GDI / リソース列挙など) が使えるか。
+// WINAPI_FAMILY_GAMES (Xbox) は _WIN32 だがこれらが無いので、 該当箇所は
+// _WIN32 ではなくこちらで判定する。
+#if WINAPI_FAMILY_PARTITION(WINAPI_PARTITION_DESKTOP)
+#define TVP_WIN32_DESKTOP
+#endif
 #endif
 
 #if !defined(_WIN32)
@@ -2199,6 +2206,12 @@ extern void * TVPImportFuncPtrbee2775f2e4042043b7cb08056d2ae5c;
 extern void * TVPImportFuncPtr5fd8dfd2816a2cfd4a51cab41053d575;
 extern void * TVPImportFuncPtrf9ae2164a9808838ae76d5abbd4da3ee;
 extern void * TVPImportFuncPtrb102018b90a9c8a06052b9d3acf78edc;
+extern void * TVPImportFuncPtrf1ae35411717b3e50c63b5d02804e22f;
+extern void * TVPImportFuncPtr31829129e1293574dd5f77180fd07fa1;
+extern void * TVPImportFuncPtr4300435dbecba8a03ee2ab978e61af93;
+extern void * TVPImportFuncPtr1c0c0d95543e1103c72f1e1cdba8c04c;
+extern void * TVPImportFuncPtr31ecaf8e32082869ec3422a24817bc87;
+extern void * TVPImportFuncPtrb59fa430a53376f458c45cca6b486c77;
 extern void * TVPImportFuncPtr9982ebedc12d343cb098e2a7b25bdef1;
 extern void * TVPImportFuncPtr81eeacbed5ee6129bef4b370e28b5d10;
 extern void * TVPImportFuncPtr6ed1088905d99012d2fb5827ea19527e;
@@ -6788,6 +6801,13 @@ public:
 	//! @brief 現在の動画フレーム (+ mixer 追加画像) を ctx.RenderTarget へ描画する。
 	//! @return 何か描いたら true。まだフレームが無い等で描かなければ false。
 	virtual bool TJS_INTF_METHOD RenderVideoFrame( const tTVPVideoPresenterContext & ctx ) = 0;
+
+	//! @brief overlay が表示状態か。false の間 DrawDevice はゲーム画面を描く。既定実装は true。
+	virtual bool TJS_INTF_METHOD IsVisible() const { return true; }
+
+	//! @brief 動画が画面全体を覆うか (再生矩形が未指定)。false のとき DrawDevice は
+	//!        ゲーム画面を描いてから RenderVideoFrame で動画を重ねる。既定実装は true。
+	virtual bool TJS_INTF_METHOD CoversScreen() const { return true; }
 };
 
 //! @brief DrawDevice 側が実装する presenter 登録インターフェース
@@ -6873,6 +6893,29 @@ public:
 	//! このDrawDeviceが所有するダイアログ描画アダプタ。 DrawDevice が所有し続ける
 	//! (呼出側は delete しない)。 未対応 DrawDevice / まだ生成前は nullptr を返してよい。
 	virtual iTVPDialogRenderer* GetDialogRenderer() = 0;
+};
+
+
+//---------------------------------------------------------------------------
+// プラグインへ GPU を渡す口の存在判定マクロ
+//   古い tp_stub には TVPGpu* の宣言が無いので、プラグインの GPU 版の経路は
+//   #ifdef TVP_HAS_GPU_PLUGIN_API でガードする。
+//---------------------------------------------------------------------------
+#define TVP_HAS_GPU_PLUGIN_API 1
+
+//! tTVPGpuTextureInfo::flags
+#define TVP_GPU_TEXTURE_RENDER_TARGET 0x00000001   // 描画先 (色の書き込み先) にできる
+
+//! GPU テクスチャの情報。呼ぶ側が size に sizeof(tTVPGpuTextureInfo) を入れて渡す
+//! (本体はその大きさまで書く。後から項目を足しても古いプラグインが壊れない)
+struct tTVPGpuTextureInfo
+{
+	tjs_uint32 size;
+	void * texture;              // SDL_GPUTexture*
+	tjs_uint32 format;           // SDL_GPUTextureFormat (B8G8R8A8 の無い機種では R8G8B8A8。色の意味は同じ)
+	tjs_uint32 width, height;    // 描画に使う大きさ
+	tjs_uint32 memoryWidth, memoryHeight;   // 実体の大きさ
+	tjs_uint32 flags;            // TVP_GPU_TEXTURE_*
 };
 
 
@@ -9872,6 +9915,66 @@ inline void TVPUnregisterDialogHost(iTVPDrawDevice * device)
 	((__functype)(TVPImportFuncPtrb102018b90a9c8a06052b9d3acf78edc))(device);
 }
 #endif
+inline void * TVPGpuGetDevice()
+{
+	if(!TVPImportFuncPtrf1ae35411717b3e50c63b5d02804e22f)
+	{
+		static char funcname[] = "void * ::TVPGpuGetDevice()";
+		TVPImportFuncPtrf1ae35411717b3e50c63b5d02804e22f = TVPGetImportFuncPtr(funcname);
+	}
+	typedef void * (STDCALL * __functype)();
+	return ((__functype)(TVPImportFuncPtrf1ae35411717b3e50c63b5d02804e22f))();
+}
+inline tjs_uint32 TVPGpuGetShaderFormats()
+{
+	if(!TVPImportFuncPtr31829129e1293574dd5f77180fd07fa1)
+	{
+		static char funcname[] = "tjs_uint32 ::TVPGpuGetShaderFormats()";
+		TVPImportFuncPtr31829129e1293574dd5f77180fd07fa1 = TVPGetImportFuncPtr(funcname);
+	}
+	typedef tjs_uint32 (STDCALL * __functype)();
+	return ((__functype)(TVPImportFuncPtr31829129e1293574dd5f77180fd07fa1))();
+}
+inline bool TVPGpuGetTextureInfo(const tTJSVariant * obj , tTVPGpuTextureInfo * info)
+{
+	if(!TVPImportFuncPtr4300435dbecba8a03ee2ab978e61af93)
+	{
+		static char funcname[] = "bool ::TVPGpuGetTextureInfo(const tTJSVariant *,tTVPGpuTextureInfo *)";
+		TVPImportFuncPtr4300435dbecba8a03ee2ab978e61af93 = TVPGetImportFuncPtr(funcname);
+	}
+	typedef bool (STDCALL * __functype)(const tTJSVariant *, tTVPGpuTextureInfo *);
+	return ((__functype)(TVPImportFuncPtr4300435dbecba8a03ee2ab978e61af93))(obj, info);
+}
+inline bool TVPGpuGetCurrentTarget(tTVPGpuTextureInfo * info)
+{
+	if(!TVPImportFuncPtr1c0c0d95543e1103c72f1e1cdba8c04c)
+	{
+		static char funcname[] = "bool ::TVPGpuGetCurrentTarget(tTVPGpuTextureInfo *)";
+		TVPImportFuncPtr1c0c0d95543e1103c72f1e1cdba8c04c = TVPGetImportFuncPtr(funcname);
+	}
+	typedef bool (STDCALL * __functype)(tTVPGpuTextureInfo *);
+	return ((__functype)(TVPImportFuncPtr1c0c0d95543e1103c72f1e1cdba8c04c))(info);
+}
+inline void * TVPGpuBeginExternal()
+{
+	if(!TVPImportFuncPtr31ecaf8e32082869ec3422a24817bc87)
+	{
+		static char funcname[] = "void * ::TVPGpuBeginExternal()";
+		TVPImportFuncPtr31ecaf8e32082869ec3422a24817bc87 = TVPGetImportFuncPtr(funcname);
+	}
+	typedef void * (STDCALL * __functype)();
+	return ((__functype)(TVPImportFuncPtr31ecaf8e32082869ec3422a24817bc87))();
+}
+inline void TVPGpuEndExternal()
+{
+	if(!TVPImportFuncPtrb59fa430a53376f458c45cca6b486c77)
+	{
+		static char funcname[] = "void ::TVPGpuEndExternal()";
+		TVPImportFuncPtrb59fa430a53376f458c45cca6b486c77 = TVPGetImportFuncPtr(funcname);
+	}
+	typedef void (STDCALL * __functype)();
+	((__functype)(TVPImportFuncPtrb59fa430a53376f458c45cca6b486c77))();
+}
 inline iTVPScanLineProvider * TVPSLPLoadImage(const ttstr & name , tjs_int bpp , tjs_uint32 key , tjs_uint w , tjs_uint h)
 {
 	if(!TVPImportFuncPtr9982ebedc12d343cb098e2a7b25bdef1)
