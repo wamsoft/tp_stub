@@ -2212,7 +2212,7 @@ extern void * TVPImportFuncPtr4300435dbecba8a03ee2ab978e61af93;
 extern void * TVPImportFuncPtr1c0c0d95543e1103c72f1e1cdba8c04c;
 extern void * TVPImportFuncPtr31ecaf8e32082869ec3422a24817bc87;
 extern void * TVPImportFuncPtrb59fa430a53376f458c45cca6b486c77;
-extern void * TVPImportFuncPtr831546e26147254cce53816605a75952;
+extern void * TVPImportFuncPtr3c32e0c82a4492f1de1ff4a09cb75ed6;
 extern void * TVPImportFuncPtr4ba2b269d6d8b035a164c9ca04441f95;
 extern void * TVPImportFuncPtrea638e269eebf9e1432ff37a443926a8;
 extern void * TVPImportFuncPtr05e8dc8a40d2fa9e0332c1d23fbd937f;
@@ -6971,6 +6971,9 @@ struct tTVPGpuTextureInfo
 #define TVP_MESH2D_POST_MUL_ALPHA       2   // rgb *= a (乗算・スクリーン)
 #define TVP_MESH2D_POST_ALPHA_CUTOFF    3   // a が 0 の画素を捨てる (EMBED)
 
+//! TVPGpuCreateMesh2DTexture の flags
+#define TVP_MESH2D_TEXTURE_MIPMAPS      0x00000001   // ミップマップを持つ (縮小して描くと滑らか。書き換えるたびに作り直す)
+
 //! TVPGpuUpdateMesh2DTexture の画素の並び
 #define TVP_MESH2D_PIXEL_BGRA           0   // B,G,R,A (吉里吉里の Bitmap と同じ)
 #define TVP_MESH2D_PIXEL_RGBA           1   // R,G,B,A
@@ -10071,15 +10074,15 @@ inline void TVPGpuEndExternal()
 	typedef void (STDCALL * __functype)();
 	((__functype)(TVPImportFuncPtrb59fa430a53376f458c45cca6b486c77))();
 }
-inline void * TVPGpuCreateMesh2DTexture(tjs_uint width , tjs_uint height)
+inline void * TVPGpuCreateMesh2DTexture(tjs_uint width , tjs_uint height , tjs_uint32 flags)
 {
-	if(!TVPImportFuncPtr831546e26147254cce53816605a75952)
+	if(!TVPImportFuncPtr3c32e0c82a4492f1de1ff4a09cb75ed6)
 	{
-		static char funcname[] = "void * ::TVPGpuCreateMesh2DTexture(tjs_uint,tjs_uint)";
-		TVPImportFuncPtr831546e26147254cce53816605a75952 = TVPGetImportFuncPtr(funcname);
+		static char funcname[] = "void * ::TVPGpuCreateMesh2DTexture(tjs_uint,tjs_uint,tjs_uint32)";
+		TVPImportFuncPtr3c32e0c82a4492f1de1ff4a09cb75ed6 = TVPGetImportFuncPtr(funcname);
 	}
-	typedef void * (STDCALL * __functype)(tjs_uint , tjs_uint);
-	return ((__functype)(TVPImportFuncPtr831546e26147254cce53816605a75952))(width, height);
+	typedef void * (STDCALL * __functype)(tjs_uint , tjs_uint , tjs_uint32);
+	return ((__functype)(TVPImportFuncPtr3c32e0c82a4492f1de1ff4a09cb75ed6))(width, height, flags);
 }
 inline bool TVPGpuUpdateMesh2DTexture(void * texture , tjs_uint x , tjs_uint y , tjs_uint width , tjs_uint height , const void * pixels , tjs_int pitch , tjs_uint32 pixelFormat)
 {
