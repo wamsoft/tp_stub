@@ -2212,6 +2212,10 @@ extern void * TVPImportFuncPtr4300435dbecba8a03ee2ab978e61af93;
 extern void * TVPImportFuncPtr1c0c0d95543e1103c72f1e1cdba8c04c;
 extern void * TVPImportFuncPtr31ecaf8e32082869ec3422a24817bc87;
 extern void * TVPImportFuncPtrb59fa430a53376f458c45cca6b486c77;
+extern void * TVPImportFuncPtr831546e26147254cce53816605a75952;
+extern void * TVPImportFuncPtr4ba2b269d6d8b035a164c9ca04441f95;
+extern void * TVPImportFuncPtrea638e269eebf9e1432ff37a443926a8;
+extern void * TVPImportFuncPtr05e8dc8a40d2fa9e0332c1d23fbd937f;
 extern void * TVPImportFuncPtr9982ebedc12d343cb098e2a7b25bdef1;
 extern void * TVPImportFuncPtr81eeacbed5ee6129bef4b370e28b5d10;
 extern void * TVPImportFuncPtr6ed1088905d99012d2fb5827ea19527e;
@@ -6918,6 +6922,98 @@ struct tTVPGpuTextureInfo
 	tjs_uint32 flags;            // TVP_GPU_TEXTURE_*
 };
 
+//---------------------------------------------------------------------------
+// 2D メッシュの描画 (TVPGpuDrawMesh2D)
+//   モーション系・Live2D のような «テクスチャ付き 2D メッシュ + 合成モード + ステンシルのマスク»
+//   の描画を本体が代わりに行う。プラグインはシェーダーやパイプラインを持たなくてよい。
+//   設計は doc/CanvasGPU.md «2D メッシュの描画»。
+//---------------------------------------------------------------------------
+#define TVP_HAS_GPU_MESH2D_API 1
+
+//! tTVPGpuMesh2DItem::type
+#define TVP_MESH2D_ITEM_DRAW            0   // メッシュを描く
+#define TVP_MESH2D_ITEM_CLEAR_STENCIL   1   // ステンシルを stencilRef で塗りつぶす (マスクを作り始める)
+
+//! tTVPGpuMesh2DItem::flags
+#define TVP_MESH2D_FLAG_CLIP            0x00000001   // clip の矩形で切る
+#define TVP_MESH2D_FLAG_ALPHA_MULADD    0x00000002   // マスクの形を書くとき α = α * alphaMul + alphaAdd
+#define TVP_MESH2D_FLAG_TRIANGLE_STRIP  0x00000004   // インデックスを三角形の帯として読む (無ければ三角形の列)
+
+//! tTVPGpuMesh2DItem::blend (色は «そのままの α» の画素。描画先は Canvas と同じ扱い)
+#define TVP_MESH2D_BLEND_ALPHA          0   // 通常
+#define TVP_MESH2D_BLEND_OPAQUE         1   // 合成しない (上書き)
+#define TVP_MESH2D_BLEND_ADD_ALPHA      2   // 加算 (src * a + dst)
+#define TVP_MESH2D_BLEND_ADD            3   // 加算 (src + dst)
+#define TVP_MESH2D_BLEND_SUBTRACT       4   // 減算 (dst - src * a)
+#define TVP_MESH2D_BLEND_MULTIPLY       5   // 乗算 (src * dst + dst * (1 - a))。post に MUL_ALPHA を組み合わせる
+#define TVP_MESH2D_BLEND_SCREEN         6   // スクリーン (src + dst * (1 - src))。post に MUL_ALPHA を組み合わせる
+#define TVP_MESH2D_BLEND_EMBED          7   // 描画先の不透明な部分の隙間へ流し込む
+#define TVP_MESH2D_BLEND_PREMULTIPLIED  8   // α を掛け済みの画素の通常合成
+
+//! tTVPGpuMesh2DItem::stencil (マスク)
+#define TVP_MESH2D_STENCIL_NONE         0   // 使わない
+#define TVP_MESH2D_STENCIL_WRITE        1   // 形を書く: ステンシルを stencilRef にする (色は書かない)
+#define TVP_MESH2D_STENCIL_INCREMENT    2   // 形を書く: stencilRef と同じところを +1 (内側のマスク)
+#define TVP_MESH2D_STENCIL_DECREMENT    3   // 形を書く: stencilRef と同じところを -1 (外側のマスク)
+#define TVP_MESH2D_STENCIL_TEST         4   // stencilRef と同じところにだけ色を書く
+
+//! tTVPGpuMesh2DItem::filter (色フィルタ。filterColor の a が強さ)
+#define TVP_MESH2D_FILTER_NONE          0
+#define TVP_MESH2D_FILTER_BLEND         1   // filterColor へ寄せる
+#define TVP_MESH2D_FILTER_ADD           2
+#define TVP_MESH2D_FILTER_SUBTRACT      3
+#define TVP_MESH2D_FILTER_NEGATE        4   // 色を反転する
+#define TVP_MESH2D_FILTER_GRAYSCALE     5   // 頂点色を掛ける前にグレースケールにする
+
+//! tTVPGpuMesh2DItem::post (合成モードと組で使う後処理)
+#define TVP_MESH2D_POST_NONE            0
+#define TVP_MESH2D_POST_INVERT          1   // rgb = 1 - rgb (焼き込み (リニア) を減算で作る)
+#define TVP_MESH2D_POST_MUL_ALPHA       2   // rgb *= a (乗算・スクリーン)
+#define TVP_MESH2D_POST_ALPHA_CUTOFF    3   // a が 0 の画素を捨てる (EMBED)
+
+//! TVPGpuUpdateMesh2DTexture の画素の並び
+#define TVP_MESH2D_PIXEL_BGRA           0   // B,G,R,A (吉里吉里の Bitmap と同じ)
+#define TVP_MESH2D_PIXEL_RGBA           1   // R,G,B,A
+
+//! 描画 1 回ぶん (呼ぶ側が tTVPGpuMesh2DBatch::itemSize に sizeof を入れる)
+struct tTVPGpuMesh2DItem
+{
+	tjs_uint32 type;             // TVP_MESH2D_ITEM_*
+	tjs_uint32 flags;            // TVP_MESH2D_FLAG_*
+	void * texture;              // TVPGpuCreateMesh2DTexture の戻り値。nullptr なら白
+	tjs_uint32 blend;            // TVP_MESH2D_BLEND_*
+	tjs_uint32 stencil;          // TVP_MESH2D_STENCIL_*
+	tjs_uint32 stencilRef;       // ステンシルの参照値 (CLEAR_STENCIL では塗りつぶす値)
+	tjs_uint32 firstIndex;       // インデックス配列の開始位置
+	tjs_uint32 indexCount;
+	tjs_int32 baseVertex;        // インデックスに足す値
+	tjs_uint32 filter;           // TVP_MESH2D_FILTER_*
+	tjs_uint32 post;             // TVP_MESH2D_POST_*
+	float colorScale;            // 頂点色の rgb の倍率 (頂点色 2 倍なら 2)
+	float filterColor[4];        // 色フィルタの色 (0〜1)。a が強さ
+	float screenColor[3];        // スクリーン色 (0〜1。rgb + s - rgb * s)。使わなければ 0
+	float alphaMul, alphaAdd;    // TVP_MESH2D_FLAG_ALPHA_MULADD のとき
+	float clip[4];               // left, top, right, bottom (メッシュの座標。TVP_MESH2D_FLAG_CLIP のとき)
+};
+
+//! メッシュの集まり。頂点は matrix で描画先の座標 (Canvas の行列を掛ける前) へ移す
+struct tTVPGpuMesh2DBatch
+{
+	tjs_uint32 size;             // = sizeof(tTVPGpuMesh2DBatch)
+	tjs_uint32 itemSize;         // = sizeof(tTVPGpuMesh2DItem)
+	float matrix[6];             // x' = m0*x + m2*y + m4, y' = m1*x + m3*y + m5
+	float opacity;               // 全体の不透明度 (0〜1)
+	float maskThreshold;         // マスクの形に入れる α の下限 (この値以下は捨てる。0 なら 64/255)
+	const float * positions;     // x, y を vertexCount 組
+	const float * texCoords;     // u, v を vertexCount 組 (左上が 0,0)
+	const tjs_uint32 * colors;   // 頂点色 (メモリ上 R,G,B,A)。nullptr なら白
+	tjs_uint32 vertexCount;
+	const tjs_uint32 * indices;
+	tjs_uint32 indexCount;
+	const tTVPGpuMesh2DItem * items;
+	tjs_uint32 itemCount;
+};
+
 
 //---------------------------------------------------------------------------
 // scroll transition handler
@@ -9974,6 +10070,46 @@ inline void TVPGpuEndExternal()
 	}
 	typedef void (STDCALL * __functype)();
 	((__functype)(TVPImportFuncPtrb59fa430a53376f458c45cca6b486c77))();
+}
+inline void * TVPGpuCreateMesh2DTexture(tjs_uint width , tjs_uint height)
+{
+	if(!TVPImportFuncPtr831546e26147254cce53816605a75952)
+	{
+		static char funcname[] = "void * ::TVPGpuCreateMesh2DTexture(tjs_uint,tjs_uint)";
+		TVPImportFuncPtr831546e26147254cce53816605a75952 = TVPGetImportFuncPtr(funcname);
+	}
+	typedef void * (STDCALL * __functype)(tjs_uint , tjs_uint);
+	return ((__functype)(TVPImportFuncPtr831546e26147254cce53816605a75952))(width, height);
+}
+inline bool TVPGpuUpdateMesh2DTexture(void * texture , tjs_uint x , tjs_uint y , tjs_uint width , tjs_uint height , const void * pixels , tjs_int pitch , tjs_uint32 pixelFormat)
+{
+	if(!TVPImportFuncPtr4ba2b269d6d8b035a164c9ca04441f95)
+	{
+		static char funcname[] = "bool ::TVPGpuUpdateMesh2DTexture(void *,tjs_uint,tjs_uint,tjs_uint,tjs_uint,const void *,tjs_int,tjs_uint32)";
+		TVPImportFuncPtr4ba2b269d6d8b035a164c9ca04441f95 = TVPGetImportFuncPtr(funcname);
+	}
+	typedef bool (STDCALL * __functype)(void *, tjs_uint , tjs_uint , tjs_uint , tjs_uint , const void *, tjs_int , tjs_uint32);
+	return ((__functype)(TVPImportFuncPtr4ba2b269d6d8b035a164c9ca04441f95))(texture, x, y, width, height, pixels, pitch, pixelFormat);
+}
+inline void TVPGpuReleaseMesh2DTexture(void * texture)
+{
+	if(!TVPImportFuncPtrea638e269eebf9e1432ff37a443926a8)
+	{
+		static char funcname[] = "void ::TVPGpuReleaseMesh2DTexture(void *)";
+		TVPImportFuncPtrea638e269eebf9e1432ff37a443926a8 = TVPGetImportFuncPtr(funcname);
+	}
+	typedef void (STDCALL * __functype)(void *);
+	((__functype)(TVPImportFuncPtrea638e269eebf9e1432ff37a443926a8))(texture);
+}
+inline bool TVPGpuDrawMesh2D(const tTVPGpuMesh2DBatch * batch)
+{
+	if(!TVPImportFuncPtr05e8dc8a40d2fa9e0332c1d23fbd937f)
+	{
+		static char funcname[] = "bool ::TVPGpuDrawMesh2D(const tTVPGpuMesh2DBatch *)";
+		TVPImportFuncPtr05e8dc8a40d2fa9e0332c1d23fbd937f = TVPGetImportFuncPtr(funcname);
+	}
+	typedef bool (STDCALL * __functype)(const tTVPGpuMesh2DBatch *);
+	return ((__functype)(TVPImportFuncPtr05e8dc8a40d2fa9e0332c1d23fbd937f))(batch);
 }
 inline iTVPScanLineProvider * TVPSLPLoadImage(const ttstr & name , tjs_int bpp , tjs_uint32 key , tjs_uint w , tjs_uint h)
 {
