@@ -2166,6 +2166,8 @@ extern void * TVPImportFuncPtrc1b52e8f3578d11f369552a887e13c5b;
 extern void * TVPImportFuncPtrb94ead6de9316bc65758c5aefb564078;
 extern void * TVPImportFuncPtr8a35be936d2aca049e398a081e511c97;
 extern void * TVPImportFuncPtr5b1fa785e397e643dd09cb43c2f2f4db;
+extern void * TVPImportFuncPtrb2d686eb344c54f2d47a083bdf6ce09c;
+extern void * TVPImportFuncPtrcb1b093d0dff4a808efa6b2ef127689f;
 extern void * TVPImportFuncPtr1348697e6f4b35aed8d24d400a3b2a26;
 extern void * TVPImportFuncPtr2ca138bc7241e0682c17ce98e71b4aaf;
 extern void * TVPImportFuncPtr271e00bedba83a2d5e3cc9e9ac1c28f1;
@@ -5188,6 +5190,26 @@ typedef void (*tTVPGraphicSaveHandlerForPlugin)(void* formatdata, void* callback
 	tTVPGraphicSaveScanLineCallback scanlinecallback,
 	class iTJSDispatch2* meta );
 #endif
+
+
+//---------------------------------------------------------------------------
+// ベクタ画像 (SVG など) を画素にする口
+//---------------------------------------------------------------------------
+// 本体は SVG を描く部品を持たない。SVG を描けるプラグインがここに描き手を登録すると、
+// 本体で画像を使う所 (Elements の画像・パッドのアイコン) が SVG を使えるようになる。
+//   data / size : ファイルの中身。ext : 拡張子 (小文字、"." 無し。例 "svg")
+//   scale       : 本来の大きさに掛ける倍率 (> 0)
+//   alloc(ctx, w, h) : 結果の置き場を得る (w * h 個の前乗算 ARGB8888、行の詰め無し)。
+//                      w, h は本来の大きさ × scale を切り上げた値。1 回だけ呼ぶ。null なら諦める
+//   naturalw / naturalh : 本来の大きさ (px) を返す
+// 戻り値: 描けたら true。知らない形式・壊れたデータなら false (alloc を呼ぶ前に返してよい)
+// どの関数もメインスレッドから呼ばれる。
+// 古い tp_stub にはこの口が無いので、プラグインは #ifdef TVP_HAS_VECTOR_IMAGE_API でガードする
+#define TVP_HAS_VECTOR_IMAGE_API 1
+typedef tjs_uint32 * (*tTVPVectorImageAlloc)(void *ctx, tjs_int w, tjs_int h);
+typedef bool (*tTVPVectorImageRasterizer)(const tjs_uint8 *data, tjs_uint size,
+	const tjs_char *ext, tjs_real scale, tTVPVectorImageAlloc alloc, void *ctx,
+	tjs_real *naturalw, tjs_real *naturalh);
 
 
 //---------------------------------------------------------------------------
@@ -9598,6 +9620,26 @@ inline void TVPClearGraphicCache()
 	}
 	typedef void (STDCALL * __functype)();
 	((__functype)(TVPImportFuncPtr5b1fa785e397e643dd09cb43c2f2f4db))();
+}
+inline void TVPRegisterVectorImageRasterizer(tTVPVectorImageRasterizer func)
+{
+	if(!TVPImportFuncPtrb2d686eb344c54f2d47a083bdf6ce09c)
+	{
+		static char funcname[] = "void ::TVPRegisterVectorImageRasterizer(tTVPVectorImageRasterizer)";
+		TVPImportFuncPtrb2d686eb344c54f2d47a083bdf6ce09c = TVPGetImportFuncPtr(funcname);
+	}
+	typedef void (STDCALL * __functype)(tTVPVectorImageRasterizer);
+	((__functype)(TVPImportFuncPtrb2d686eb344c54f2d47a083bdf6ce09c))(func);
+}
+inline void TVPUnregisterVectorImageRasterizer(tTVPVectorImageRasterizer func)
+{
+	if(!TVPImportFuncPtrcb1b093d0dff4a808efa6b2ef127689f)
+	{
+		static char funcname[] = "void ::TVPUnregisterVectorImageRasterizer(tTVPVectorImageRasterizer)";
+		TVPImportFuncPtrcb1b093d0dff4a808efa6b2ef127689f = TVPGetImportFuncPtr(funcname);
+	}
+	typedef void (STDCALL * __functype)(tTVPVectorImageRasterizer);
+	((__functype)(TVPImportFuncPtrcb1b093d0dff4a808efa6b2ef127689f))(func);
 }
 inline iTJSBinaryStream * TVPCreateFontStream(const ttstr & storage)
 {
