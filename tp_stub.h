@@ -1746,6 +1746,8 @@ public:
 //---------------------------------------------------------------------------
 
 extern void * TVPGetImportFuncPtr(const char *name);
+// returns NULL if the main module does not export the function (does not throw)
+extern void * TVPQueryImportFuncPtr(const char *name);
 
 
 extern void * TVPImportFuncPtr3d4b725f0b4234d79524822e7c34486b;
@@ -2135,6 +2137,8 @@ extern void * TVPImportFuncPtr78390a3d08879903ee9558e9df68db4d;
 extern void * TVPImportFuncPtr58e9454d7096a52808f9a83b9ce25ff0;
 extern void * TVPImportFuncPtrcdefadd0c3bf15b4639b2f0338a40585;
 extern void * TVPImportFuncPtr4bf80e9bac16b9e3f9bf385b2fbce657;
+extern void * TVPImportFuncPtr4f69364985c0b685fd335c42ca0e4811;
+extern void * TVPImportFuncPtr91a2175209b83379cbc3582cd8219072;
 extern void * TVPImportFuncPtr5a2f993178f197ce37a2fb093fd3be59;
 extern void * TVPImportFuncPtr51aeacf2b6ef9deb01c3b3db201d6bf9;
 extern void * TVPImportFuncPtr9ed5432d73448da47991df9577ee97bc;
@@ -6909,7 +6913,7 @@ public:
 // DrawDevice はさらに TJS の読み取り専用プロパティ "dialogRendererHost" で自身
 // (iTVPDialogRendererHost*) のポインタを tjs_int64 として公開する (videoPresenterHost
 // と同じ規約)。 これにより、 プラグイン等の差し替え DrawDevice も同じ構造 —
-// iTVPDialogRendererHost を実装 + renderer を所有 + manager へ RegisterDialogHost —
+// iTVPDialogRendererHost を実装 + renderer を所有 + TVPRegisterDialogHost で登録 —
 // を実装するだけで overlay ダイアログ描画に参加できる。
 //---------------------------------------------------------------------------
 class iTVPDialogRendererHost
@@ -9303,6 +9307,26 @@ inline void TVPAddImportantLog(const ttstr & line)
 	typedef void (STDCALL * __functype)(const ttstr &);
 	((__functype)(TVPImportFuncPtr4bf80e9bac16b9e3f9bf385b2fbce657))(line);
 }
+inline void TVPAddLeveledLog(tjs_int level , const ttstr & source , const ttstr & line)
+{
+	if(!TVPImportFuncPtr4f69364985c0b685fd335c42ca0e4811)
+	{
+		static char funcname[] = "void ::TVPAddLeveledLog(tjs_int,const ttstr &,const ttstr &)";
+		TVPImportFuncPtr4f69364985c0b685fd335c42ca0e4811 = TVPGetImportFuncPtr(funcname);
+	}
+	typedef void (STDCALL * __functype)(tjs_int , const ttstr &, const ttstr &);
+	((__functype)(TVPImportFuncPtr4f69364985c0b685fd335c42ca0e4811))(level, source, line);
+}
+inline bool TVPIsLogLevelEnabled(tjs_int level)
+{
+	if(!TVPImportFuncPtr91a2175209b83379cbc3582cd8219072)
+	{
+		static char funcname[] = "bool ::TVPIsLogLevelEnabled(tjs_int)";
+		TVPImportFuncPtr91a2175209b83379cbc3582cd8219072 = TVPGetImportFuncPtr(funcname);
+	}
+	typedef bool (STDCALL * __functype)(tjs_int);
+	return ((__functype)(TVPImportFuncPtr91a2175209b83379cbc3582cd8219072))(level);
+}
 inline ttstr TVPPrettyPrint(const tTJSVariant & variant , int depth , bool compact)
 {
 	if(!TVPImportFuncPtr5a2f993178f197ce37a2fb093fd3be59)
@@ -10033,7 +10057,6 @@ inline IDirect3D9 * TVPGetDirect3DObjectNoAddRef()
 	return ((__functype)(TVPImportFuncPtr5fd8dfd2816a2cfd4a51cab41053d575))();
 }
 #endif
-#ifdef KRKRZ_HAS_ELEMENTS
 inline void TVPRegisterDialogHost(iTVPDrawDevice * device , iTVPDialogRendererHost * host)
 {
 	if(!TVPImportFuncPtrf9ae2164a9808838ae76d5abbd4da3ee)
@@ -10044,8 +10067,6 @@ inline void TVPRegisterDialogHost(iTVPDrawDevice * device , iTVPDialogRendererHo
 	typedef void (STDCALL * __functype)(iTVPDrawDevice *, iTVPDialogRendererHost *);
 	((__functype)(TVPImportFuncPtrf9ae2164a9808838ae76d5abbd4da3ee))(device, host);
 }
-#endif
-#ifdef KRKRZ_HAS_ELEMENTS
 inline void TVPUnregisterDialogHost(iTVPDrawDevice * device)
 {
 	if(!TVPImportFuncPtrb102018b90a9c8a06052b9d3acf78edc)
@@ -10056,7 +10077,6 @@ inline void TVPUnregisterDialogHost(iTVPDrawDevice * device)
 	typedef void (STDCALL * __functype)(iTVPDrawDevice *);
 	((__functype)(TVPImportFuncPtrb102018b90a9c8a06052b9d3acf78edc))(device);
 }
-#endif
 inline void * TVPGpuGetDevice()
 {
 	if(!TVPImportFuncPtrf1ae35411717b3e50c63b5d02804e22f)

@@ -46,6 +46,13 @@ void * TVPGetImportFuncPtr(const char *name)
 	return ptr;
 }
 
+void * TVPQueryImportFuncPtr(const char *name)
+{
+	void *ptr = NULL;
+	if(!TVPFunctionExporter) return NULL;
+	return TVPFunctionExporter->QueryFunctionsByNarrowString(&name, &ptr, 1) ? ptr : NULL;
+}
+
 /* TVPInitImportStub : stub initialization */
 bool TVPInitImportStub(iTVPFunctionExporter * exporter)
 {
@@ -448,6 +455,8 @@ void * TVPImportFuncPtr78390a3d08879903ee9558e9df68db4d = NULL;
 void * TVPImportFuncPtr58e9454d7096a52808f9a83b9ce25ff0 = NULL;
 void * TVPImportFuncPtrcdefadd0c3bf15b4639b2f0338a40585 = NULL;
 void * TVPImportFuncPtr4bf80e9bac16b9e3f9bf385b2fbce657 = NULL;
+void * TVPImportFuncPtr4f69364985c0b685fd335c42ca0e4811 = NULL;
+void * TVPImportFuncPtr91a2175209b83379cbc3582cd8219072 = NULL;
 void * TVPImportFuncPtr5a2f993178f197ce37a2fb093fd3be59 = NULL;
 void * TVPImportFuncPtr51aeacf2b6ef9deb01c3b3db201d6bf9 = NULL;
 void * TVPImportFuncPtr9ed5432d73448da47991df9577ee97bc = NULL;
