@@ -8,11 +8,14 @@
  * tp_stub.h からは include しない。使うプラグインが自分で include する。
  * 全体が inline なので、複数のプラグインを本体へ静的に組み込んでもシンボルは衝突しない。
  *
- *   #define KRKRZ_LOG_SOURCE TJS_W("myplugin")   // 出どころ。行は "[myplugin] 本文" になる
  *   #include "krkrz_log.h"
  *
  *   KRKRZ_LOG_ERROR(ttstr(TJS_W("cannot open: ")) + name);
  *   KRKRZ_LOG_DEBUG(dumpState());                // 出ないときは引数も評価しない
+ *
+ * 行は "[出どころ] 本文" になる。出どころは krkrz_plugin() で作ったプラグインならプラグイン名
+ * (KRKRZ_PLUGIN_NAME)。別の名前にするときは、include の前 (ncbind.hpp / simplebinder.hpp も
+ * この中で include するので、それより前) に KRKRZ_LOG_SOURCE を TJS_W("名前") で定義する。
  *
  * 重さの目安:
  *   CRITICAL  続けられない
@@ -79,8 +82,14 @@ inline void Write(Level level, const ttstr &source, const ttstr &line)
 
 } // namespace krkrz_log
 
+#define KRKRZ_LOG_TOSTR2(x) TJS_W(#x)
+#define KRKRZ_LOG_TOSTR(x)  KRKRZ_LOG_TOSTR2(x)
 #ifndef KRKRZ_LOG_SOURCE
+#ifdef KRKRZ_PLUGIN_NAME
+#define KRKRZ_LOG_SOURCE KRKRZ_LOG_TOSTR(KRKRZ_PLUGIN_NAME)
+#else
 #define KRKRZ_LOG_SOURCE TJS_W("")
+#endif
 #endif
 
 #define KRKRZ_LOG_IMPL(level, line) do { \

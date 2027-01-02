@@ -48,6 +48,9 @@ function(krkrz_plugin PROJECT_NAME)
     # プラグイン (例: motion → krkrmotion + krkremote) を検出する。
     set_property(GLOBAL APPEND PROPERTY KRKRZ_PLUGIN_TARGETS ${PROJECT_NAME})
 
+    # krkrz_log.h がログの出どころとして使うプラグイン名
+    target_compile_definitions(${PROJECT_NAME} PRIVATE KRKRZ_PLUGIN_NAME=${PROJECT_NAME})
+
     if (TVP_STATIC_PLUGIN OR KRKRZ_STATIC)
         target_compile_definitions(${PROJECT_NAME} PRIVATE
             TVP_STATIC_PLUGIN
